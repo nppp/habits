@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Habits</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#141a1c">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one column, one question per screen, big tap targets at thumb height. Morning = dawn tint, evening = dusk tint. */
+:root{
+  --bg:#eef1f0; --surface:#ffffff; --ink:#1f2a2c; --muted:#5f6d70; --line:#d5dcdb;
+  --accent:#2f6f6a; --accent-ink:#ffffff; --soft:#dfe9e7; --warn:#a2492f;
+  --dawn:#c98a3d; --dusk:#4a5a9a;
+  --font-display:"Literata", Georgia, "Times New Roman", serif;
+  --font-body:"Nunito Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --radius:14px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141a1c; --surface:#1d2528; --ink:#e6ecea; --muted:#9aa8a8; --line:#2f3a3d;
+    --accent:#6fb8ae; --accent-ink:#0f1b1a; --soft:#22312f; --warn:#e08a6c;
+    --dawn:#e0a75c; --dusk:#8f9de0; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141a1c; --surface:#1d2528; --ink:#e6ecea; --muted:#9aa8a8; --line:#2f3a3d;
+  --accent:#6fb8ae; --accent-ink:#0f1b1a; --soft:#22312f; --warn:#e08a6c;
+  --dawn:#e0a75c; --dusk:#8f9de0; color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.45;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+body[data-moment="Mattina"]{--tint:var(--dawn)}
+body[data-moment="Sera"]{--tint:var(--dusk)}
+#app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:20px 18px 28px;gap:18px}
+h1,h2{font-family:var(--font-display);font-weight:500;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.15}
+h2{font-size:26px;line-height:1.2}
+p{margin:0}
+.muted{color:var(--muted)}
+.brand{font-family:var(--font-display);font-size:18px;letter-spacing:.04em;color:var(--accent);margin-bottom:6px}
+.small{font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.topbar{display:flex;align-items:center;gap:12px;min-height:40px}
+.back{background:none;border:0;padding:8px 6px;color:var(--muted);font-weight:600}
+.progress{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.progress>i{display:block;height:100%;background:var(--tint,var(--accent));transition:width .25s ease}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
+.area{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tint,var(--accent))}
+.qwrap{display:flex;flex-direction:column;gap:22px;flex:1}
+.stack{display:flex;flex-direction:column;gap:10px}
+.opt{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:15px 16px;text-align:left;font-weight:600;min-height:54px;transition:border-color .15s,background .15s}
+.opt:hover{border-color:var(--accent)}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 24%, var(--surface));font-weight:700}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.scale.six{grid-template-columns:repeat(6,1fr)}
+.scale .opt{text-align:center;padding:14px 0;font-size:20px;font-variant-numeric:tabular-nums}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);gap:12px}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.faces .opt{display:flex;justify-content:center;align-items:center;padding:10px 0}
+.faces svg{width:44px;height:44px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 .opt{text-align:center;padding:14px 8px}
+.other{background:none;border:1.5px dashed var(--line);border-radius:var(--radius);padding:14px;color:var(--muted);font-weight:600}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:var(--radius);padding:16px;font-weight:700;font-size:17px;min-height:54px}
+.primary:disabled{opacity:.45;cursor:default}
+.ghost{background:none;border:0;color:var(--muted);font-weight:600;padding:12px}
+.actions{display:flex;flex-direction:column;gap:6px;margin-top:auto}
+textarea,input[type="search"],input[type="text"],input[type="email"]{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:14px}
+textarea{min-height:130px;resize:vertical}
+.vocab{display:flex;flex-wrap:wrap;gap:8px;max-height:48vh;overflow:auto;padding:2px}
+.toolsbtn{display:inline-flex;align-items:center;gap:6px;background:none;border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--muted);font-weight:600;font-size:14px}
+.home-card.t{--c:var(--accent)}
+.block{display:flex;flex-direction:column;gap:14px;padding-top:10px;margin-top:8px}
+.block + .block{border-top:2px dashed var(--line);padding-top:26px}
+.banner{position:relative;border-radius:16px;padding:16px 18px 16px 22px;background:color-mix(in srgb, var(--c) 16%, var(--surface));border:1.5px solid color-mix(in srgb, var(--c) 45%, transparent);display:flex;flex-direction:column;gap:4px}
+.banner::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;border-radius:16px 0 0 16px;background:var(--c)}
+.banner h3{font-family:var(--font-display);font-weight:500;font-size:28px;margin:0;color:var(--ink)}
+.banner p{font-size:14px;color:var(--muted);padding-right:76px}
+.banner .bt{position:absolute;top:16px;right:16px;font-size:13px;font-weight:700;background:var(--surface);border-radius:999px;padding:4px 10px;color:var(--ink);font-variant-numeric:tabular-nums}
+.block.m{--c:var(--dawn)} .block.s{--c:var(--dusk)} .block.p{--c:var(--accent)}
+.qtxt{display:flex;flex-direction:column;gap:3px}
+.hint{font-size:13px;color:var(--muted);font-weight:400;line-height:1.35}
+#est{flex-wrap:wrap}
+#est .over strong,#est .over{color:var(--warn)}
+.guide{display:flex;flex-direction:column;gap:14px}
+.gstep{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}
+.gstep p{font-size:15px;color:var(--muted);margin-top:3px}
+.gn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.pick.locked{cursor:default}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick .sw{flex:none;width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;transition:background .15s}
+.pick .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);transition:transform .15s}
+.pick input:checked + .sw{background:var(--accent)}
+.pick input:checked + .sw::after{transform:translateX(18px)}
+.pick input:focus-visible + .sw{outline:3px solid var(--accent);outline-offset:2px}
+.pill{flex:none;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--accent)}
+.savebar{position:sticky;bottom:0;background:var(--bg);padding:12px 0 4px;display:flex;flex-direction:column;gap:8px;border-top:1.5px solid var(--line)}
+#est{display:flex;justify-content:space-between;gap:10px;color:var(--muted)}
+.numrow{display:flex;align-items:center;gap:12px}
+.numrow input{width:100%;max-width:200px;font:inherit;font-size:28px;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.gridq{display:flex;flex-direction:column;gap:16px}
+.grow{display:flex;flex-direction:column;gap:8px}
+.glabel{font-weight:700}
+.gopts{display:grid;gap:8px}
+.gopts .opt{text-align:center;padding:12px 0;font-variant-numeric:tabular-nums}
+.grow.off{opacity:.38}
+.grow.off .opt{cursor:default}
+.opt.altro{background:color-mix(in srgb, var(--accent) 7%, var(--surface));border-style:dashed}
+.opt.altro[aria-pressed="true"]{background:var(--soft);border-style:solid}
+.faces .opt{color:var(--fc);background:color-mix(in srgb, var(--fc) 9%, var(--surface));border-color:color-mix(in srgb, var(--fc) 40%, var(--line))}
+.faces .opt:hover{border-color:var(--fc)}
+.faces .opt[aria-pressed="true"]{background:color-mix(in srgb, var(--fc) 26%, var(--surface));border-color:var(--fc);box-shadow:0 0 0 2px color-mix(in srgb, var(--fc) 35%, transparent)}
+.facebar{height:6px;border-radius:3px;margin-top:-12px;background:linear-gradient(90deg,#d64545,#ee8434,#e3b52b,#86b83f,#2e9c57)}
+.facebar.rev{background:linear-gradient(90deg,#2e9c57,#86b83f,#e3b52b,#ee8434,#d64545)}
+.gridq.compact{gap:0}
+.gridq.compact .grow{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.gridq.compact .grow:last-child{border-bottom:0}
+.gridq.compact .glabel{font-weight:600;line-height:1.3}
+.gridq.compact .gopts .opt{padding:10px 0;min-height:44px}
+.inline{display:flex;flex-direction:column;gap:18px;padding-top:6px;border-top:1.5px dashed var(--line)}
+.iblock{display:flex;flex-direction:column;gap:8px}
+.glasses{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.glasses .opt{display:flex;justify-content:center;align-items:flex-end;gap:2px;padding:12px 0;color:var(--accent);min-height:66px}
+.chip{background:var(--surface);border:1.5px solid var(--line);border-radius:999px;padding:9px 14px;font-weight:600}
+.chip.mine{border-style:dashed}
+.home-card{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:18px;text-align:left;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.home-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
+.home-card.m{--c:var(--dawn)} .home-card.s{--c:var(--dusk)}
+.home-card.suggested{border-color:var(--c)}
+.home-card strong{font-size:19px}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--accent);align-self:flex-start}
+.notice{background:var(--surface);border:1.5px solid var(--line);border-left:5px solid var(--warn);border-radius:10px;padding:12px 14px;font-size:15px;display:flex;flex-direction:column;gap:8px}
+.notice button{align-self:flex-start}
+.phrase{font-family:var(--font-display);font-size:23px;line-height:1.4;background:var(--surface);border-radius:var(--radius);padding:22px;border:1.5px solid var(--line)}
+.center{text-align:center}
+.spinner{width:30px;height:30px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+"use strict";
+const APP_VERSION = "3.0.1 app";
+/* ---------- Dati dal foglio (scheda Configurazione e Impostazioni) ---------- */
+/* ---------- Collegamento allo script Google (foglio Habits – Dati) ---------- */
+const API = "https://script.google.com/macros/s/AKfycbwQAQDffmEXP6QjhKViZJQ4wOn2laLwG-kRv428-LB0r4i833B3Mf--50YUalTd21h9/exec";
+let SERVER = { questions: [], trackers: [], name: "", welcome: "", configVersion: "" };
+function getKey(){ try { return localStorage.getItem("chiave") || ""; } catch(e){ return ""; } }
+function setKey(k){ try { k ? localStorage.setItem("chiave", k) : localStorage.removeItem("chiave"); } catch(e){} }
+function cachedConfig(){ try { return JSON.parse(localStorage.getItem("config-cache") || "null"); } catch(e){ return null; } }
+function cacheConfig(c){ try { localStorage.setItem("config-cache", JSON.stringify(c)); } catch(e){} }
+async function fetchConfig(key){
+  const r = await fetch(API + "?action=config&key=" + encodeURIComponent(key) + "&t=" + Date.now(), { method:"GET", redirect:"follow" });
+  if (!r.ok) throw { code:"rete", message:"HTTP " + r.status };
+  return r.json();
+}
+function getDevice(){
+  try { let d = localStorage.getItem("dispositivo"); if (!d) { d = "d" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); localStorage.setItem("dispositivo", d); } return d; }
+  catch(e){ return "sconosciuto"; }
+}
+function cap(t){ return t.charAt(0).toUpperCase() + t.slice(1); }
+
+/* ---------- Emotions (foglio Emozioni del catalogo) ---------- */
+const EMO = {
+  PA: ["Gioia","Entusiasmo","Eccitazione","Orgoglio","Ispirazione","Motivazione","Curiosità","Euforia"],
+  PB: ["Serenità","Gratitudine","Calma","Sollievo","Appagamento","Tenerezza","Affetto","Fiducia"],
+  SA: ["Ansia","Rabbia","Frustrazione","Irritazione","Paura","Agitazione","Nervosismo","Sopraffazione"],
+  SB: ["Tristezza","Stanchezza","Solitudine","Delusione","Noia","Malinconia","Apatia","Scoraggiamento"],
+  N:  ["Sorpresa","Nostalgia","Confusione","Indifferenza","Concentrazione","Riflessività","Attesa"]
+};
+function seeded(seed){ let x = seed >>> 0; return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; }; }
+function shuffle(arr, rnd){ const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function take(arr, n, rnd){ return shuffle(arr, rnd).slice(0, n); }
+function emotionsFor(mood, energy){
+  // 5 in linea con le risposte, 2 neutre, 1 opposta. Cambiano ogni giorno (stesso giorno = stessa griglia).
+  const d = new Date(); const rnd = seeded(d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate() + (S.moment === "Sera" ? 7 : 0));
+  const hi = energy != null ? energy >= 4 : null;
+  let aligned, opposite;
+  if (mood >= 4) {
+    aligned = hi === null ? [...take(EMO.PA, 2, rnd), ...take(EMO.PB, 3, rnd)] : take(hi ? EMO.PA : EMO.PB, 5, rnd);
+    opposite = take(hi === null ? [...EMO.SA, ...EMO.SB] : (hi ? EMO.SB : EMO.SA), 1, rnd);
+  } else if (mood <= 2) {
+    aligned = hi === null ? [...take(EMO.SA, 2, rnd), ...take(EMO.SB, 3, rnd)] : take(hi ? EMO.SA : EMO.SB, 5, rnd);
+    opposite = take(hi === null ? [...EMO.PA, ...EMO.PB] : (hi ? EMO.PB : EMO.PA), 1, rnd);
+  } else {
+    // umore 3: in linea = un po' piacevoli e un po' spiacevoli, con energia se nota
+    const P = hi === null ? [...EMO.PA, ...EMO.PB] : (hi ? EMO.PA : EMO.PB);
+    const N = hi === null ? [...EMO.SA, ...EMO.SB] : (hi ? EMO.SA : EMO.SB);
+    aligned = [...take(P, 3, rnd), ...take(N, 2, rnd)];
+    opposite = take(hi === null ? EMO.N : (hi ? EMO.PB : EMO.PA), 1, rnd).filter(x => !aligned.includes(x));
+  }
+  const neutral = take(EMO.N.filter(x => !opposite.includes(x)), 2, rnd);
+  return shuffle([...aligned, ...neutral, ...opposite], rnd).slice(0, 8);
+}
+
+/* ---------- Personal vocabulary (this browser) ---------- */
+function loadMine(){ try { return JSON.parse(localStorage.getItem("vocab") || "[]"); } catch(e){ return []; } }
+function saveMine(list){ try { localStorage.setItem("vocab", JSON.stringify(list)); } catch(e){} }
+function allVocab(){
+  const base = [...EMO.PA, ...EMO.PB, ...EMO.SA, ...EMO.SB, ...EMO.N];
+  return { base: base.sort((a,b)=>a.localeCompare(b,"it")), mine: loadMine() };
+}
+
+
+/* ---------- Domande: dalla scheda Configurazione ---------- */
+const S15 = [1,2,3,4,5];
+function intentionKey(){ const d = new Date(); return "intenzione-" + d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); }
+function getIntention(){ try { return localStorage.getItem(intentionKey()) || ""; } catch(e){ return ""; } }
+function splitOpts(t){ return String(t || "").split(/\s*·\s*|\s*;\s*|\s*\|\s*/).map(x => x.trim()).filter(Boolean); }
+// "Mostra se": "S16 = Sì", "S12 ≥ 1", "S04 ≠ No", "M02 = Qualcos'altro", "dopo S03", "M16 compilata stamattina"
+function parseCond(txt){
+  const raw = String(txt || "").trim();
+  if (/^con\s+/i.test(raw)) { const c = parseCondCore(raw.replace(/^con\s+/i, "")); c.inline = true; return c; }
+  return parseCondCore(raw);
+}
+function parseCondCore(t){
+  if (!t) return { fn:null, parent:null };
+  let m;
+  if ((m = t.match(/^dopo\s+(\S+)/i))) return { fn:null, parent:m[1] };
+  if ((m = t.match(/^(\S+)\s+compilata stamattina/i))) return { fn:() => !!getIntention(), parent:m[1], morning:true };
+  if ((m = t.match(/^(\S+)\s*(=|≠|!=|≥|>=|≤|<=)\s*(.+)$/))) {
+    const id = m[1], op = m[2], v = m[3].trim();
+    if (/^qualcos.altro/i.test(v)) return { fn:a => a[id] === "__altro", parent:id };
+    const n = Number(v);
+    let test = null;
+    if (op === "=") test = x => String(x) === v;
+    if (op === "≠" || op === "!=") test = x => String(x) !== v;
+    if (op === "≥" || op === ">=") test = x => parseInt(x, 10) >= n;
+    if (op === "≤" || op === "<=") test = x => parseInt(x, 10) <= n;
+    if (test) return { parent:id, test, fn:a => {
+      const x = a[id];
+      if (x && typeof x === "object" && !Array.isArray(x)) return Object.values(x).some(y => y !== undefined && y !== "" && test(y));
+      return x !== undefined && test(x);
+    } };
+  }
+  return { fn:null, parent:null };
+}
+const TYPEMAP = { "faccine 1–5":"faces", "faccine 1-5":"faces", "faccine 1–5 inverse":"facesrev", "faccine 1-5 inverse":"facesrev", "scala 1–5":"scale", "scala 1-5":"scale", "scala 0–5":"scale0", "scala 0-5":"scale0",
+  "scelta singola":"chips", "scelta multipla":"multi", "sì/no":"yesno", "si/no":"yesno", "testo":"text", "emozione":"emotion", "vocabolario emozioni":"vocab", "monitora":"monitor", "numero":"number", "griglia":"grid", "bicchieri":"glasses" };
+function toQuestion(r){
+  const type = TYPEMAP[String(r.Tipo || "").toLowerCase()] || (r.Opzioni ? "chips" : "unknown");
+  const q = { rawType:r.Tipo, id:r.ID, v:(r.Variabile || r.ID.toLowerCase()).toLowerCase().replace(/[^a-z0-9_]/g, "_"), area:r.Area || "", t:r.Domanda, sec:Number(r.Secondi) || 3, m:r.Momento === "Sera" ? "Sera" : "Mattina" };
+  const lo = r["Etichetta min"], hi = r["Etichetta max"], mid = r["Etichetta centro"];
+  if (type === "faces" || type === "facesrev") { q.type = "faces"; if (lo || hi) q.ends = [lo || "Molto male", hi || "Molto bene"]; if (type === "facesrev") q.reverse = true; }
+  else if (type === "number") { q.type = "number"; q.min = lo !== "" && !isNaN(Number(lo)) ? Number(lo) : null; q.max = hi !== "" && !isNaN(Number(hi)) ? Number(hi) : null; q.unit = r.Note || ""; q.skip = true; }
+  else if (type === "grid") { q.type = "grid"; q.rows = splitOpts(r.Righe); q.opts = splitOpts(r.Opzioni); }
+  else if (type === "glasses") { q.type = "glasses"; q.ends = [lo || "Poco", hi || "Tanto"]; }
+  else if (type === "scale") { q.type = "scale"; q.ends = [lo || "Per niente", hi || "Moltissimo"]; if (mid) q.mid = mid; }
+  else if (type === "scale0") { q.type = "scale0"; q.ends = [lo || "Niente", hi || "Moltissimo"]; }
+  else if (type === "yesno") { q.type = "chips"; q.opts = ["Sì","No"]; q.layout = "two"; }
+  else if (type === "chips") { q.type = "chips"; q.opts = splitOpts(r.Opzioni); if (q.opts.every(o => o.length <= 3) && q.opts.length <= 6) q.layout = "row"; }
+  else if (type === "multi") { q.type = "multi"; q.opts = splitOpts(r.Opzioni); const ex = q.opts.find(o => /^da nessuna parte$|^nessun/i.test(o)); if (ex) q.exclusive = ex; q.altro = q.opts.find(o => /^altro$/i.test(o)) || null; }
+  else if (type === "text") { q.type = "text"; q.skip = true; q.hint = r.Note || "Puoi anche saltarla."; }
+  else if (type === "monitor") { q.type = "chips"; q.opts = ["Sì, chiedimelo ogni sera", "No, era un episodio"]; q.monitor = true; }
+  else q.type = type;
+  if (r.Note && !["number","text","monitor"].includes(type)) q.sub = r.Note;
+  if (q.opts && (q.type === "multi" || q.type === "chips")) { const alt = q.opts.filter(o => /^altro$/i.test(o)); if (alt.length) q.opts = [...q.opts.filter(o => !/^altro$/i.test(o)), ...alt]; }
+  const c = parseCond(r["Mostra se"]); if (c.fn) q.cond = c.fn; if (c.morning) q.showIntention = true;
+  q.parent = c.parent || null; q.parentTest = c.test || null; q.inlineChild = !!c.inline;
+  if (/intenzione/.test(q.v) && q.type === "text") q.isIntention = true;
+  return q;
+}
+function buildQuestions(){
+  const res = { Mattina:[], Sera:[] };
+  for (const r of (SERVER.questions || [])) { if (r.ID && r.Domanda) res[r.Momento === "Sera" ? "Sera" : "Mattina"].push(toQuestion(r)); }
+  for (const m of ["Mattina","Sera"]) {
+    const list = res[m];
+    list.forEach((q, i) => {
+      if (q.type !== "emotion") return;
+      // umore = ultima faccina prima dell'emozione; energia = domanda "energia" se presente
+      const before = list.slice(0, i);
+      const mood = [...before].reverse().find(x => x.type === "faces") || [...before].reverse().find(x => x.type === "scale");
+      const en = before.find(x => /energia/.test(x.v));
+      q.mood = mood ? mood.id : null; q.energy = en ? en.id : null;
+      // la parola di "Qualcos'altro": usa la domanda vocabolario collegata, oppure ne crea una che non viene salvata
+      const voc = list.find(x => x.type === "vocab" && (SERVER.questions.find(r => r.ID === x.id) || {})["Mostra se"] && parseCond((SERVER.questions.find(r => r.ID === x.id) || {})["Mostra se"]).parent === q.id);
+      if (voc) q.altroId = voc.id;
+      else { const id = q.id + "x"; list.splice(i + 1, 0, { id, v:q.v + "_altro", area:q.area, t:"Che parola useresti?", type:"vocab", cond:a => a[q.id] === "__altro", nosave:true, sec:0, m }); q.altroId = id; }
+    });
+  }
+  // Sottodomande "con …": stanno nella stessa pagina della domanda madre
+  for (const m of ["Mattina","Sera"]) {
+    for (const q of [...res[m]]) {
+      if (!q.inlineChild) continue;
+      const par = res[m].find(x => x.id === q.parent);
+      if (!par) continue;
+      (par.inline = par.inline || []).push(q);
+      res[m].splice(res[m].indexOf(q), 1);
+    }
+  }
+  // Griglie collegate: ogni riga è attiva solo se la stessa riga della griglia precedente rispetta la condizione
+  for (const m of ["Mattina","Sera"]) for (const q of res[m]) {
+    if (q.type !== "grid" || !q.parent || !q.parentTest) continue;
+    const src = res[m].find(x => x.id === q.parent);
+    if (src && src.type === "grid") q.rowRule = { parent: q.parent, test: q.parentTest };
+  }
+  // Domande "Monitora": usano la descrizione (testo) e l'intensità (scala) scritte poco prima nello stesso gruppo
+  for (const m of ["Mattina","Sera"]) {
+    const list = res[m];
+    list.forEach((q, i) => {
+      if (!q.monitor) return;
+      const before = list.slice(0, i).reverse();
+      const d = before.find(x => x.type === "text"), it = before.find(x => x.type === "scale" || x.type === "faces");
+      q.descFrom = d ? d.id : null; q.intFrom = it ? it.id : null;
+      const orig = q.cond;
+      q.cond = a => (!orig || orig(a)) && !!(q.descFrom && a[q.descFrom] && String(a[q.descFrom]).trim());
+    });
+  }
+  // Monitoraggi attivi: una domanda per ognuno, prima della domanda da cui sono nati
+  for (const t of (SERVER.trackers || [])) {
+    let m = "Sera", idx = -1;
+    for (const mm of ["Mattina","Sera"]) { const k = res[mm].findIndex(x => x.id === t.source); if (k >= 0) { m = mm; idx = k; } }
+    const slug = String(t.desc).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || "monitoraggio";
+    const qs = [
+      { id:t.id, v:"monitor_" + slug, area:"Monitoraggio", t:`«${t.desc}»: si è ripresentato oggi?`, type:"chips", opts:["Sì","No","È passato: smetti di monitorarlo"], sec:3, m, tracker:t,
+        sub: t.started ? `Lo stai monitorando dal ${t.started}.` : "" },
+      { id:t.id + "i", v:"monitor_" + slug + "_intensita", area:"Monitoraggio", t:`Quanto è intenso oggi?`, type:"faces", reverse:true, ends:["Lieve","Forte"], sec:3, m, cond:a => a[t.id] === "Sì",
+        sub:`«${t.desc}»` }
+    ];
+    if (idx >= 0) {
+      res[m].splice(idx, 0, ...qs);
+      const src = res[m][idx + qs.length];
+      const names = (SERVER.trackers || []).filter(x => x.source === t.source).map(x => x.desc);
+      src.sub = "Escludi quello che stai già monitorando: " + names.join(", ") + ".";
+    } else res.Sera.push(...qs);
+  }
+  return res;
+}
+let Q = { Mattina:[], Sera:[] };
+function estimateSec(m){ return Q[m].filter(q => !q.cond && q.type !== "vocab").reduce((s, q) => s + (q.sec || 3), 0); }
+function fmtTime(s){
+  if (s < 60) return `${Math.max(10, Math.round(s / 5) * 5)} secondi`;
+  const m = Math.floor(s / 60), r = Math.round((s % 60) / 10) * 10;
+  return r && r < 60 ? `${m} min e ${r} s` : `${r >= 60 ? m + 1 : m} min`;
+}
+function byVar(name){ for (const m of ["Mattina","Sera"]) { const q = Q[m].find(x => x.v === name); if (q) return S.answers[q.id]; } return undefined; }
+
+
+/* ---------- State ---------- */
+const S = { view:"loading", moment:null, i:0, answers:{}, start:null, end:null, phrase:"", error:null };
+const $app = document.getElementById("app");
+const pad = n => String(n).padStart(2,"0");
+const todayISO = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+function doneKey(m){ return "done-" + todayISO(new Date()) + "-" + m; }
+function isDone(m){ try { return localStorage.getItem(doneKey(m)) === "1"; } catch(e){ return false; } }
+function markDone(m){ try { localStorage.setItem(doneKey(m), "1"); } catch(e){} }
+function getPending(){ try { return JSON.parse(localStorage.getItem("pending") || "null"); } catch(e){ return null; } }
+function setPending(p){ try { p ? localStorage.setItem("pending", JSON.stringify(p)) : localStorage.removeItem("pending"); } catch(e){} }
+function visible(m){ return Q[m].filter(q => !q.cond || q.cond(S.answers)); }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+/* ---------- Faces (drawn, 1 = molto male … 5 = molto bene) ---------- */
+function face(n){
+  const curve = [-7,-3.5,0,3.5,7][n-1];
+  const y = 31;
+  const mouth = `M15 ${y} Q24 ${y+curve} 33 ${y}`;
+  return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2.4"/>
+  <circle cx="17" cy="19" r="2.4" fill="currentColor"/><circle cx="31" cy="19" r="2.4" fill="currentColor"/>
+  <path d="${mouth}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`;
+}
+const FACE_LABEL = ["Molto male","Male","Così così","Bene","Molto bene"];
+const FACE_COLORS = ["#d64545", "#ee8434", "#e3b52b", "#86b83f", "#2e9c57"]; // dal rosso (peggio) al verde (meglio)
+
+/* ---------- Render ---------- */
+function render(){
+  document.body.dataset.moment = S.moment || "";
+  if (S.view === "loading") return renderLoading();
+  if (S.view === "key") return renderKey();
+  if (S.view === "home") return renderHome();
+  if (S.view === "q") return renderQuestion();
+  if (S.view === "saving") return renderSaving();
+  if (S.view === "end") return renderEnd();
+}
+function greeting(){
+  if (SERVER.welcome) return esc(SERVER.welcome);
+  const d = new Date(), h = d.getHours();
+  const common = ["Questo minuto è per te.","Prima di tutto, tu.","Prenditi un momento per te."];
+  const list = h < 15 ? [...common, "Il tuo primo passo quotidiano.", "Il giorno è appena iniziato.<br>Tu come stai?"]
+                      : [...common, "La giornata si chiude.<br>Cosa ti porti dietro?"];
+  const seed = d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate();
+  return list[seed % list.length];
+}
+function renderHome(){
+  const h = new Date().getHours();
+  const sugg = h < 15 ? "Mattina" : "Sera";
+  const pending = getPending();
+  const date = new Date().toLocaleDateString("it-IT", { weekday:"long", day:"numeric", month:"long" });
+  const empty = !Q.Mattina.length && !Q.Sera.length;
+  $app.innerHTML = `
+    <div class="stack" style="gap:6px;margin-top:8px">
+      <p class="brand" style="margin:0">Habits</p>
+      <p class="muted small">${esc(cap(date))}</p>
+      ${SERVER.name ? `<p style="font-size:19px;font-weight:600">Ciao ${esc(SERVER.name)},</p>` : ""}
+      <h1>${greeting()}</h1>
+    </div>
+    ${empty ? `<div class="notice"><strong>Nessuna domanda attiva.</strong><span>Controlla la scheda «Configurazione» del foglio: servono righe con Attiva = Sì.</span></div>` : ""}
+    ${pending ? `<div class="notice"><strong>Un diario non è stato salvato.</strong><span>Il diario ${esc(pending.moment.toLowerCase())} del ${esc(pending.dateLabel)} è ancora su questo dispositivo.</span><button class="primary" id="retry" style="padding:10px 16px;min-height:0">Riprova a salvarlo</button></div>` : ""}
+    <div class="stack" style="gap:12px">
+      ${Q.Mattina.length ? card("Mattina","m","Diario della mattina", `${Q.Mattina.filter(q=>!q.cond && q.type!=="vocab").length} domande · tempo stimato ${fmtTime(estimateSec("Mattina"))}`, sugg) : ""}
+      ${Q.Sera.length ? card("Sera","s","Diario della sera", `${Q.Sera.filter(q=>!q.cond && q.type!=="vocab").length} domande · tempo stimato ${fmtTime(estimateSec("Sera"))}`, sugg) : ""}
+    </div>
+    <p class="muted small" style="margin-top:auto">Versione ${APP_VERSION}${SERVER.configVersion ? " · domande " + esc(SERVER.configVersion) : ""}</p>`;
+  $app.querySelectorAll("[data-start]").forEach(b => b.onclick = () => startDiary(b.dataset.start));
+  const r = document.getElementById("retry"); if (r) r.onclick = retryPending;
+}
+
+function card(m, cls, title, sub, sugg){
+  const done = isDone(m);
+  return `<button class="home-card ${cls} ${m===sugg && !done ? "suggested":""}" data-start="${m}">
+    ${done ? `<span class="badge">Compilato oggi</span>` : (m===sugg ? `<span class="badge">Adesso</span>` : "")}
+    <strong>${title}</strong><span class="muted">${sub}</span></button>`;
+}
+
+
+function startDiary(m){
+  S.moment = m; S.i = 0; S.answers = {}; S.start = new Date(); S.end = null; S.error = null; S.phrase = "";
+  S.view = "q"; render(); focusTitle();
+}
+function focusTitle(){ const h = $app.querySelector("h2"); if (h) { h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}); } }
+
+function glassSvg(){
+  return `<svg viewBox="0 0 24 40" width="22" height="36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 3h16l-1.2 11a6.8 6.8 0 0 1-13.6 0z"/><path d="M5.3 10h13.4" opacity=".5"/><path d="M12 21v14M7 37h10"/></svg>`;
+}
+function inlineBody(c){
+  const v = S.answers[c.id];
+  if (c.type === "glasses") return `<div class="glasses">${[1,2,3].map(n => `<button class="opt" data-cid="${c.id}" data-cval="${n}" aria-pressed="${v===n}" aria-label="${n} ${n===1?"bicchiere":"bicchieri"}">${glassSvg().repeat(n)}</button>`).join("")}</div>
+    <div class="ends"><span>${esc(c.ends[0])}</span><span>${esc(c.ends[1])}</span></div>`;
+  if (c.type === "multi") { const sel = Array.isArray(v) ? v : []; return `<div class="gopts" style="grid-template-columns:repeat(${Math.min(c.opts.length,3)},1fr)">${c.opts.map(o => `<button class="opt" data-cid="${c.id}" data-cval="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(o)}</button>`).join("")}</div><span class="muted small">Puoi sceglierne più di uno.</span>`; }
+  const opts = c.opts || [];
+  return `<div class="gopts" style="grid-template-columns:repeat(${Math.min(opts.length,3)},1fr)">${opts.map(o => `<button class="opt" data-cid="${c.id}" data-cval="${esc(o)}" aria-pressed="${v===o}">${esc(o)}</button>`).join("")}</div>`;
+}
+
+function renderQuestion(){
+  const list = visible(S.moment);
+  const q = list[S.i];
+  const total = list.length;
+  const a = S.answers[q.id];
+  let body = "";
+  if (q.type === "faces") {
+    body = `<div class="faces">${S15.map(n => `<button class="opt" style="--fc:${FACE_COLORS[(q.reverse ? 6 - n : n) - 1]}" data-val="${n}" aria-pressed="${a===n}" aria-label="${n} – ${esc(n === 1 ? (q.ends || ["Molto male"])[0] : n === 5 ? (q.ends || [0, "Molto bene"])[1] : FACE_LABEL[n-1])}">${face(q.reverse ? 6 - n : n)}</button>`).join("")}</div>
+            <div class="facebar${q.reverse ? " rev" : ""}" aria-hidden="true"></div>
+            <div class="ends"><span>${esc((q.ends || ["Molto male"])[0])}</span><span>${esc((q.ends || [0, "Molto bene"])[1])}</span></div>`;
+  } else if (q.type === "scale") {
+    body = `<div class="scale">${S15.map(n => `<button class="opt" data-val="${n}" aria-pressed="${a===n}">${n}</button>`).join("")}</div>
+            <div class="ends"><span>1 · ${q.ends[0]}</span>${q.mid ? `<span>3 · ${q.mid}</span>` : ""}<span>5 · ${q.ends[1]}</span></div>`;
+  } else if (q.type === "scale0") {
+    body = `<div class="scale six">${[0,1,2,3,4,5].map(n => `<button class="opt" data-val="${n}" aria-pressed="${a===n}">${n}</button>`).join("")}</div>
+            <div class="ends"><span>0 · ${q.ends[0]}</span><span>5 · ${q.ends[1]}</span></div>`;
+  } else if (q.type === "chips") {
+    const cls = q.layout === "row" ? `scale${q.opts.length===4?"":" six"}" style="grid-template-columns:repeat(${q.opts.length},1fr)` : (q.layout === "two" ? "grid2" : "stack");
+    body = `<div class="${cls}">${q.opts.map(o => `<button class="opt${/^altro$/i.test(o) ? " altro" : ""}" data-val="${esc(o)}" aria-pressed="${a===o}">${esc((q.labels && q.labels[o]) || o)}</button>`).join("")}</div>`;
+  } else if (q.type === "emotion") {
+    const mood = S.answers[q.mood]; const energy = q.energy ? S.answers[q.energy] : null;
+    const emos = emotionsFor(mood, energy ?? null);
+    body = `<div class="grid2">${emos.map(e => `<button class="opt" data-val="${esc(e)}" aria-pressed="${a===e}">${esc(e)}</button>`).join("")}</div>
+            <button class="other" data-val="__altro">Qualcos'altro…</button>
+            <p class="muted small">Scegline una sola: la più vera per te adesso.</p>`;
+  } else if (q.type === "vocab") {
+    body = `<input type="search" id="vsearch" placeholder="Cerca o scrivi la tua parola" autocomplete="off" aria-label="Cerca un'emozione">
+            <div class="vocab" id="vlist"></div>`;
+  } else if (q.type === "multi") {
+    const sel = Array.isArray(a) ? a : [];
+    body = `<div class="grid2">${q.opts.map(o => `<button class="opt${/^altro$/i.test(o) ? " altro" : ""}" data-multi="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(o)}</button>`).join("")}</div>
+            ${q.altro ? `<input type="text" id="altroTxt" maxlength="80" placeholder="Scrivi qui cos'altro" aria-label="Altro" value="${esc(S.answers[q.id + "#altro"] || "")}" style="${sel.includes(q.altro) ? "" : "display:none"}">` : ""}
+            <p class="muted small">Puoi sceglierne più di una.</p>`;
+  } else if (q.type === "number") {
+    body = `<div class="numrow"><input type="number" id="num" inputmode="decimal" ${q.min !== null ? `min="${q.min}"` : ""} ${q.max !== null ? `max="${q.max}"` : ""} value="${a !== undefined ? esc(a) : ""}" aria-label="${esc(q.t)}">${q.unit ? `<span class="muted">${esc(q.unit)}</span>` : ""}</div>
+            ${q.min !== null && q.max !== null ? `<p class="muted small">Un numero da ${q.min} a ${q.max}.</p>` : ""}`;
+  } else if (q.type === "grid") {
+    const val = (a && typeof a === "object") ? a : {};
+    const src = q.rowRule ? (S.answers[q.rowRule.parent] || {}) : null;
+    const compact = q.opts.length <= 3 && q.opts.every(o => o.length <= 4);
+    body = `<div class="gridq${compact ? " compact" : ""}">${q.rows.map(r => {
+      const on = !q.rowRule || q.rowRule.test(src[r] ?? "");
+      return `<div class="grow ${on ? "" : "off"}"><span class="glabel">${esc(r)}${on ? "" : ` <span class="muted small">(non serve)</span>`}</span>
+        <div class="gopts" style="grid-template-columns:repeat(${q.opts.length},${compact ? "64px" : "1fr"})">${q.opts.map(o => `<button class="opt" data-row="${esc(r)}" data-gval="${esc(o)}" aria-pressed="${val[r] === o}" ${on ? "" : "disabled tabindex=\"-1\""}>${esc(o)}</button>`).join("")}</div></div>`;
+    }).join("")}</div>`;
+  } else if (q.type === "text") {
+    body = `<textarea id="txt" placeholder="${esc(q.hint||"")}" aria-label="${esc(q.t)}">${esc(a||"")}</textarea>`;
+  }
+  const unknown = !body;
+  if (unknown) body = `<div class="notice"><strong>Questa domanda non si può mostrare.</strong><span>Il tipo «${esc(q.rawType || "")}» non è riconosciuto: controlla la colonna Tipo nella Configurazione. Intanto puoi andare avanti.</span></div>`;
+  const kids = (q.inline || []).filter(c => !c.cond || c.cond(S.answers));
+  const kidDone = c => { const v = S.answers[c.id]; return c.type === "multi" ? Array.isArray(v) && v.length > 0 : v !== undefined; };
+  if (kids.length) body += `<div class="inline">${kids.map(c => `<div class="iblock"><span class="glabel">${esc(c.t)}</span>${inlineBody(c)}</div>`).join("")}</div>`;
+  const needsNext = unknown || q.type === "multi" || q.type === "text" || q.type === "number" || q.type === "grid" || kids.length > 0;
+  const gridRowsOn = q.type === "grid" ? q.rows.filter(r => !q.rowRule || q.rowRule.test(((S.answers[q.rowRule.parent] || {})[r]) ?? "")) : [];
+  const gridDone = () => gridRowsOn.every(r => (S.answers[q.id] || {})[r] !== undefined);
+  const numOk = v => v !== "" && !isNaN(Number(v)) && (q.min === null || Number(v) >= q.min) && (q.max === null || Number(v) <= q.max);
+  $app.innerHTML = `
+    <div class="topbar">
+      <button class="back" id="back">‹ ${S.i === 0 ? "Esci" : "Indietro"}</button>
+      <div class="progress" aria-hidden="true"><i style="width:${Math.round((S.i)/total*100)}%"></i></div>
+      <span class="count">${S.i+1}/${total}</span>
+    </div>
+    <div class="qwrap">
+      <div class="stack" style="gap:8px"><span class="area">${esc(S.moment)} · ${esc(q.area)}</span><h2>${esc(q.t)}</h2>${q.showIntention && getIntention() ? `<p class="muted">Stamattina avevi scritto: «${esc(getIntention())}»</p>` : ""}${q.sub ? `<p class="muted small">${esc(q.sub)}</p>` : ""}</div>
+      ${body}
+      ${needsNext ? `<div class="actions">
+        <button class="primary" id="next" ${(q.type==="multi" && !(Array.isArray(a)&&a.length)) || (q.type==="grid" && !gridDone()) || (q.type==="number" && !numOk(a ?? "")) || (kids.length && !kids.every(kidDone)) ? "disabled":""}>Avanti</button>
+        ${q.skip ? `<button class="ghost" id="skip">${q.type === "number" ? "Non disponibile" : "Salta"}</button>` : ""}</div>` : ""}
+    </div>`;
+  document.getElementById("back").onclick = goBack;
+  $app.querySelectorAll("[data-val]").forEach(b => b.onclick = () => {
+    let v = b.dataset.val;
+    if (q.type === "faces" || q.type === "scale" || q.type === "scale0") v = Number(v);
+    S.answers[q.id] = v;
+    $app.querySelectorAll("[data-val]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    if ((q.inline || []).some(c => !c.cond || c.cond(S.answers))) { render(); return; }
+    setTimeout(advance, 220);
+  });
+  $app.querySelectorAll("[data-cid]").forEach(b => b.onclick = () => {
+    const c = q.inline.find(x => x.id === b.dataset.cid); let v = b.dataset.cval;
+    if (c.type === "multi") { const sel = Array.isArray(S.answers[c.id]) ? [...S.answers[c.id]] : []; S.answers[c.id] = sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v]; }
+    else S.answers[c.id] = (c.type === "glasses" || c.type === "faces") ? Number(v) : v;
+    render();
+  });
+  $app.querySelectorAll("[data-multi]").forEach(b => b.onclick = () => {
+    const o = b.dataset.multi; let sel = Array.isArray(S.answers[q.id]) ? [...S.answers[q.id]] : [];
+    if (sel.includes(o)) sel = sel.filter(x => x !== o);
+    else sel = (o === q.exclusive) ? [o] : [...sel.filter(x => x !== q.exclusive), o];
+    S.answers[q.id] = sel;
+    $app.querySelectorAll("[data-multi]").forEach(x => x.setAttribute("aria-pressed", sel.includes(x.dataset.multi)));
+    document.getElementById("next").disabled = !sel.length;
+    const at = document.getElementById("altroTxt");
+    if (at) { const show = sel.includes(q.altro); at.style.display = show ? "" : "none"; if (show && o === q.altro) at.focus(); }
+  });
+  const at = document.getElementById("altroTxt");
+  if (at) at.oninput = () => { S.answers[q.id + "#altro"] = at.value; };
+  $app.querySelectorAll("[data-gval]").forEach(b => b.onclick = () => {
+    const row = b.dataset.row, v = b.dataset.gval;
+    const cur = Object.assign({}, S.answers[q.id] || {}); cur[row] = v; S.answers[q.id] = cur;
+    $app.querySelectorAll(`[data-row="${CSS.escape(row)}"]`).forEach(x => x.setAttribute("aria-pressed", x === b));
+    document.getElementById("next").disabled = !gridDone();
+  });
+  if (q.type === "number") {
+    const ni = document.getElementById("num");
+    ni.oninput = () => { if (numOk(ni.value)) S.answers[q.id] = Number(ni.value); else delete S.answers[q.id]; document.getElementById("next").disabled = !numOk(ni.value); };
+    ni.onkeydown = e => { if (e.key === "Enter" && numOk(ni.value)) advance(); };
+    document.getElementById("skip").onclick = () => { delete S.answers[q.id]; advance(); };
+    ni.focus();
+  }
+  if (q.type === "text") {
+    const ta = document.getElementById("txt");
+    ta.oninput = () => { S.answers[q.id] = ta.value; };
+    document.getElementById("skip").onclick = () => { delete S.answers[q.id]; advance(); };
+  }
+  const nx = document.getElementById("next"); if (nx) nx.onclick = advance;
+  if (q.type === "vocab") setupVocab(q);
+}
+
+function setupVocab(q){
+  const input = document.getElementById("vsearch"), list = document.getElementById("vlist");
+  const draw = () => {
+    const term = input.value.trim(); const t = term.toLowerCase();
+    const { base, mine } = allVocab();
+    const match = w => !t || w.toLowerCase().includes(t);
+    const items = [...mine.filter(match).map(w => ({ w, mine:true })), ...base.filter(w => match(w) && !mine.includes(w)).map(w => ({ w, mine:false }))];
+    const exists = [...base, ...mine].some(w => w.toLowerCase() === t);
+    list.innerHTML = items.map(x => `<button class="chip ${x.mine?"mine":""}" data-word="${esc(x.w)}">${esc(x.w)}</button>`).join("")
+      + (term && !exists ? `<button class="chip mine" data-new="${esc(term)}">Aggiungi «${esc(term)}»</button>` : "");
+    list.querySelectorAll("[data-word]").forEach(b => b.onclick = () => pickWord(q, b.dataset.word, false));
+    list.querySelectorAll("[data-new]").forEach(b => b.onclick = () => pickWord(q, b.dataset.new, true));
+  };
+  input.oninput = draw; draw();
+}
+function pickWord(q, word, isNew){
+  const w = word.charAt(0).toUpperCase() + word.slice(1);
+  if (isNew) { const mine = loadMine(); if (!mine.includes(w)) { mine.unshift(w); saveMine(mine.slice(0,60)); } }
+  S.answers[q.id] = { word: w, isNew };
+  advance();
+}
+
+function advance(){
+  const list = visible(S.moment);
+  if (S.i < list.length - 1) { S.i++; render(); focusTitle(); }
+  else finish();
+}
+function goBack(){
+  if (S.i === 0) { S.view = "home"; S.moment = null; render(); return; }
+  S.i--; render(); focusTitle();
+}
+
+
+/* ---------- Frasi finali (modelli di testo + dati del giorno) ---------- */
+function pick(arr, seed){ return arr[seed % arr.length]; }
+function emotionWord(m){
+  const q = Q[m].find(x => x.type === "emotion"); if (!q) return null;
+  const v = S.answers[q.id];
+  if (v === "__altro") { const alt = S.answers[q.altroId]; return alt ? alt.word : null; }
+  return v || null;
+}
+function eveningPhrase(){
+  const seed = new Date().getDate();
+  const vals = [byVar("voto_giornata"), byVar("umore_sera")].filter(x => typeof x === "number");
+  const avg = vals.length ? vals.reduce((a,b) => a+b, 0) / vals.length : 3;
+  const emo = emotionWord("Sera"), intense = String(byVar("momenti_intensi") || ""), moved = byVar("attivita");
+  const parts = [];
+  if (avg >= 4) parts.push(pick(["Che bella giornata hai avuto.","Oggi qualcosa ha funzionato davvero.","Una giornata luminosa: goditela ancora un po'."], seed));
+  else if (avg <= 2) parts.push(pick(["Oggi è stata dura, ed è giusto riconoscerlo.","Non tutte le giornate sono leggere, e questa ha pesato.","È stata una giornata faticosa. Sei arrivato fino a qui."], seed));
+  else parts.push(pick(["Una giornata a metà strada, con un po' di tutto.","Né bianca né nera: una giornata vera.","Una giornata normale, che merita comunque attenzione."], seed));
+  if (emo) parts.push(pick([`Adesso senti ${emo.toLowerCase()}: dare un nome a ciò che provi è già un passo.`,`Hai riconosciuto ${emo.toLowerCase()}, e fermarti ad ascoltarti conta.`,`${emo} è quello che senti stasera, ed è un'informazione preziosa.`], seed+1));
+  if (/positiv/i.test(intense)) parts.push("Tieniti stretto quel momento bello.");
+  else if (/negativ/i.test(intense)) parts.push("Quel momento difficile non definisce tutta la tua giornata.");
+  else if (/entramb/i.test(intense)) parts.push("Hai attraversato alti e bassi, e li hai sentiti entrambi.");
+  if (moved === "Sì") parts.push(pick(["E ti sei preso cura del corpo muovendoti.","Muoverti oggi è stato un regalo per te."], seed+2));
+  parts.push(pick(["Riposa bene.","Buona notte, a domani.","Adesso puoi lasciare andare la giornata."], seed+3));
+  return parts.join(" ");
+}
+function morningPhrase(){
+  const seed = new Date().getDate(), emo = emotionWord("Mattina"), mood = byVar("umore_mattina");
+  const open = mood >= 4 ? "Parti con il piede giusto." : (mood && mood <= 2) ? "Non è un risveglio facile, e va bene così." : "Una mattina come tante, ed è la tua.";
+  const mid = emo ? ` Stamattina senti ${emo.toLowerCase()}: accogli quello che provi con gentilezza.` : "";
+  return open + mid + " " + pick(["Buona giornata.","Ci sentiamo stasera.","A stasera."], seed);
+}
+
+/* ---------- Build rows ---------- */
+function rowsFor(m){
+  const out = [], flat = [];
+  for (const q of visible(m)) { flat.push(q); for (const c of (q.inline || [])) if (!c.cond || c.cond(S.answers)) flat.push(c); }
+  for (const q of flat) {
+    let a = S.answers[q.id];
+    if (a === undefined || q.nosave) continue;
+    const code = q.code || q.id;
+    let valore = "", num = null, testo = "";
+    if (q.type === "faces" || q.type === "scale" || q.type === "scale0") { valore = String(a); num = a; }
+    else if (q.type === "chips") { valore = a; if (q.ordered) num = q.opts.indexOf(a); if (q.opts.every(o=>o==="Sì"||o==="No")) num = a==="Sì"?1:0; }
+    else if (q.type === "emotion") {
+      if (a === "__altro") { const alt = S.answers[q.altroId]; valore = alt ? alt.word : "Qualcos'altro"; if (alt && alt.isNew) testo = alt.word; }
+      else valore = a;
+    }
+    else if (q.type === "vocab") { valore = a.word; if (a.isNew) testo = a.word; }
+    else if (q.type === "multi") { const t = String(S.answers[q.id + "#altro"] || "").trim(); valore = a.map(o => (o === q.altro && t) ? "Altro: " + t : o).join(", "); }
+    else if (q.type === "number" || q.type === "glasses") { valore = String(a); num = a; }
+    else if (q.type === "grid") {
+      const rowsOn = q.rows.filter(r => !q.rowRule || q.rowRule.test(((S.answers[q.rowRule.parent] || {})[r]) ?? ""));
+      for (const r of rowsOn) { const slug = r.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""); if (a[r] !== undefined) out.push({ code, v:q.v + "_" + slug, valore:a[r], num:null, testo:"", type:"grid" }); }
+      continue;
+    }
+    else if (q.type === "text") { if (!a.trim()) continue; valore = "(testo)"; testo = a.trim(); }
+    out.push({ code, v:q.v, valore, num, testo, type:q.type });
+  }
+  return out;
+}
+
+/* ---------- Save ---------- */
+function iso(d){ return d.toISOString(); }
+
+function finish(){
+  S.end = new Date();
+  const iq = Q[S.moment].find(q => q.isIntention);
+  if (S.moment === "Mattina" && iq && S.answers[iq.id] && String(S.answers[iq.id]).trim()) { try { localStorage.setItem(intentionKey(), String(S.answers[iq.id]).trim().slice(0, 200)); } catch(e){} }
+  S.phrase = S.moment === "Sera" ? eveningPhrase() : morningPhrase();
+  const d = S.start;
+  const pending = {
+    configVersion: SERVER.configVersion || "",
+    newTrackers: visible(S.moment).filter(q => q.monitor && /^Sì/.test(S.answers[q.id] || "")).map(q => ({ desc: String(S.answers[q.descFrom] || "").trim(), intensity: q.intFrom ? S.answers[q.intFrom] : "", source: q.parent || "" })),
+    closeTrackers: visible(S.moment).filter(q => q.tracker && /^È passato/.test(S.answers[q.id] || "")).map(q => q.tracker.id),
+    clientId: getDevice() + "-" + S.start.getTime(),
+    moment: S.moment, date: todayISO(d), dateLabel: d.toLocaleDateString("it-IT", { day:"numeric", month:"long" }),
+    start: iso(S.start), end: iso(S.end), dur: Math.round((S.end - S.start)/1000),
+    phrase: S.phrase, answers: wideAnswers(S.moment)
+  };
+  setPending(pending);
+  S.view = "saving"; render();
+  save(pending);
+}
+
+function wideAnswers(m){
+  const out = {};
+  for (const r of rowsFor(m)) {
+    let v = r.valore;
+    if (r.type === "faces" || r.type === "scale" || r.type === "scale0" || r.type === "number" || r.type === "glasses") v = r.num;
+    if (r.type === "text") v = r.testo;
+    out[`${r.code} ${r.v}`] = v;
+  }
+  return out;
+}
+async function runServer(p){
+  let r;
+  try {
+    r = await fetch(API, { method:"POST", redirect:"follow", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify({ action:"save", key:getKey(), payload:p }) });
+  } catch(e) { throw { code:"rete" }; }
+  let j = null; try { j = await r.json(); } catch(e) {}
+  if (!j) throw { code:"rete", message:"Risposta non valida dallo script" };
+  if (j.error) throw { code: j.error === "chiave_errata" ? "chiave" : "script", message: j.error };
+  return j;
+}
+async function save(p){
+  S.error = null;
+  try {
+    await runServer(p);
+    setPending(null);
+    if (p.date === todayISO(new Date())) markDone(p.moment);
+    S.phrase = p.phrase; S.moment = p.moment;
+    S.view = "end"; render();
+  } catch (e) {
+    S.error = e || {};
+    S.view = "end"; render();
+  }
+}
+function retryPending(){
+  const p = getPending(); if (!p) return;
+  S.moment = p.moment; S.phrase = p.phrase; S.view = "saving"; render(); save(p);
+}
+
+function errorText(e){
+  if (e && e.code === "chiave") return "Il codice di accesso non è più valido: controlla la riga «Codice di accesso» nella scheda Impostazioni del foglio.";
+  if (e && e.code === "rete") return "Sembra che manchi la connessione. Le risposte restano sul telefono: riprova quando sei online.";
+  const msg = e && (e.message || String(e));
+  if (msg && /network|rete|failed to fetch|NetworkError/i.test(msg)) return "Sembra che manchi la connessione. Controlla la rete e riprova.";
+  return "Il foglio non ha accettato il salvataggio" + (msg ? ": " + String(msg).slice(0,160) : ".");
+}
+function renderSaving(){
+  $app.innerHTML = `<div class="qwrap" style="justify-content:center"><div class="spinner" role="status" aria-label="Salvataggio"></div><p class="center muted">Sto salvando il tuo diario…</p></div>`;
+}
+function renderEnd(){
+  const ok = !S.error;
+  $app.innerHTML = `
+    <div class="qwrap" style="justify-content:center;gap:20px">
+      <span class="area">${esc(S.moment)} · ${ok ? "Diario salvato" : "Diario non salvato"}</span>
+      <p class="phrase">${esc(S.phrase)}</p>
+      ${ok ? "" : `<div class="notice"><strong>Le risposte sono al sicuro su questo dispositivo.</strong><span>${esc(errorText(S.error))}</span><button class="primary" id="retry2" style="padding:10px 16px;min-height:0">Riprova a salvare</button></div>`}
+      <div class="actions"><button class="primary" id="home">Torna all'inizio</button></div>
+    </div>`;
+  document.getElementById("home").onclick = () => { S.view = "home"; S.moment = null; render(); };
+  const r = document.getElementById("retry2"); if (r) r.onclick = retryPending;
+}
+
+/* ---------- Avvio: codice di accesso e domande dal foglio ---------- */
+function renderLoading(){
+  $app.innerHTML = `<div class="qwrap" style="justify-content:center"><p class="brand center">Habits</p><div class="spinner" role="status" aria-label="Caricamento"></div><p class="center muted">Carico le tue domande…</p></div>`;
+}
+function renderKey(){
+  $app.innerHTML = `
+    <div class="qwrap" style="justify-content:center">
+      <div class="stack" style="gap:8px"><p class="brand">Habits</p><h2>Codice di accesso</h2>
+      <p class="muted">Lo trovi nel foglio «Habits – Dati», scheda Impostazioni, riga «Codice di accesso». Lo chiedo solo la prima volta.</p></div>
+      <input type="text" id="key" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="Il tuo codice" aria-label="Codice di accesso" value="${esc(getKey())}">
+      <div id="keyMsg" aria-live="polite"></div>
+      <div class="actions"><button class="primary" id="keyGo">Entra</button></div>
+    </div>`;
+  const inp = document.getElementById("key"), btn = document.getElementById("keyGo"), msg = document.getElementById("keyMsg");
+  const go = async () => {
+    const k = inp.value.trim(); if (!k) return;
+    btn.disabled = true; btn.textContent = "Verifico…"; msg.innerHTML = "";
+    try {
+      const data = await fetchConfig(k);
+      if (data && data.error === "chiave_errata") { msg.innerHTML = `<div class="notice"><span>Codice non corretto. Controllalo nel foglio e riprova.</span></div>`; }
+      else if (data && data.questions) { setKey(k); applyServer(data); S.view = "home"; render(); return; }
+      else msg.innerHTML = `<div class="notice"><span>Risposta inattesa dallo script. Hai pubblicato la nuova versione del deployment?</span></div>`;
+    } catch(e) { msg.innerHTML = `<div class="notice"><span>Non riesco a raggiungere lo script. Controlla la connessione e riprova.</span></div>`; }
+    btn.disabled = false; btn.textContent = "Entra";
+  };
+  btn.onclick = go; inp.onkeydown = e => { if (e.key === "Enter") go(); };
+  inp.focus();
+}
+function applyServer(data){ SERVER = data; cacheConfig(data); Q = buildQuestions(); }
+async function boot(){
+  const key = getKey();
+  if (!key) { S.view = "key"; render(); return; }
+  const cached = cachedConfig();
+  if (cached) { SERVER = cached; Q = buildQuestions(); S.view = "home"; render(); }
+  else render();
+  try {
+    const data = await fetchConfig(key);
+    if (data && data.error === "chiave_errata") { setKey(""); S.view = "key"; render(); return; }
+    if (data && data.questions) { applyServer(data); if (S.view === "home" || S.view === "loading") { S.view = "home"; render(); } }
+  } catch(e) {
+    if (!cached) $app.innerHTML = `<div class="qwrap" style="justify-content:center"><p class="brand center">Habits</p><div class="notice"><strong>Non riesco a caricare le domande.</strong><span>Controlla la connessione e riapri l'app.</span><button class="primary" id="again" style="padding:10px 16px;min-height:0">Riprova</button></div></div>`, document.getElementById("again").onclick = () => location.reload();
+  }
+}
+boot();
+if ("serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+</script>
+</body>
+</html>
