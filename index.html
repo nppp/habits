@@ -306,7 +306,7 @@ body.bars #app{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <main id="app" aria-live="polite"></main>
 <script>
 "use strict";
-const APP_VERSION = "3.5.1 app";
+const APP_VERSION = "3.5.2 app";
 const APP_DATE = "3 dicembre 2026";
 /* ---------- Dati dal foglio (scheda Configurazione e Impostazioni) ---------- */
 /* ---------- Collegamento allo script Google (foglio Habits – Dati) ---------- */
@@ -671,7 +671,7 @@ const NAV = [
 const NAV_OF = { read:null, profile:null, privacy:null, settings:null };
 function topHTML(title){
   return `<header class="appbar">
-    <div class="brandrow"><span class="logo"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5V10" stroke="var(--accent-ink)" stroke-width="2.1" stroke-linecap="round"/><path d="M12 12.4C12 8.4 14.7 6 18.6 6c0 3.9-2.7 6.4-6.6 6.4zM12 15C12 11.9 9.7 9.6 6.4 9.6c0 3.1 2.3 5.4 5.6 5.4z" fill="var(--accent-ink)"/></svg></span><span class="appname">Habits</span></div>
+    <div class="brandrow"><span class="logo"><svg width="26" height="26" viewBox="112 152 800 800" aria-hidden="true"><g fill="var(--accent-ink)"><path d="M512 812V402" stroke="var(--accent-ink)" stroke-width="46" stroke-linecap="round"/><ellipse cx="358" cy="486" rx="165" ry="85" transform="rotate(-35 358 486)"/><ellipse cx="699" cy="369" rx="190" ry="95" transform="rotate(30 699 369)"/></g><path d="M268 825A260 80 0 0 1 756 825" fill="none" stroke="var(--accent-ink)" stroke-opacity=".67" stroke-width="30" stroke-linecap="round"/></svg></span><span class="appname">Habits</span></div>
     <button class="avatarbtn" id="avatarBtn" aria-label="Profilo e impostazioni" aria-expanded="${S.menu}">${avatarHTML(38)}</button>
     ${S.menu ? `<nav class="menu" aria-label="Profilo e impostazioni">${[["profile","Profilo"],["guide","Guida"],["privacy","Privacy"],["settings","Impostazioni"]].map(([v, l]) => `<button data-page="${v}" ${S.view === v ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav>` : ""}
   </header>${title ? `<h1 class="pagetitle">${esc(title)}</h1>` : ""}`;
