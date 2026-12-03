@@ -159,6 +159,10 @@ textarea{min-height:130px;resize:vertical}
 .calbox{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:16px 14px 14px;display:flex;flex-direction:column;gap:12px}
 .calhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .calhead h3{font-family:var(--font-display);font-weight:500;font-size:21px;margin:0}
+.calttl{display:flex;align-items:center;gap:8px}
+.infobtn{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);background:none;color:var(--muted);font-family:var(--font-display);font-style:italic;font-weight:500;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
+.infobtn[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.calbox.mini .infobtn{width:24px;height:24px;font-size:13px}
 .calnav{background:none;border:1.5px solid var(--line);border-radius:10px;width:40px;height:36px;color:var(--ink);font-size:18px}
 .calnav:disabled{opacity:.3;cursor:default}
 .calstats{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -302,7 +306,7 @@ body.bars #app{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <main id="app" aria-live="polite"></main>
 <script>
 "use strict";
-const APP_VERSION = "3.5 app";
+const APP_VERSION = "3.5.1 app";
 const APP_DATE = "3 dicembre 2026";
 /* ---------- Dati dal foglio (scheda Configurazione e Impostazioni) ---------- */
 /* ---------- Collegamento allo script Google (foglio Habits – Dati) ---------- */
@@ -601,10 +605,10 @@ function calBox(y, mo, nav, mini){
     prevOk = cur > firstM; nextOk = cur < now.getFullYear() * 12 + now.getMonth();
   }
   return `<section class="calbox${mini ? " mini" : ""}" aria-label="Calendario di ${esc(title)}">
-    <div class="calhead">${nav ? `<button class="calnav" id="calPrev" ${prevOk ? "" : "disabled"} aria-label="Mese precedente">‹</button>` : ""}<h3>${esc(title)}</h3>${nav ? `<button class="calnav" id="calNext" ${nextOk ? "" : "disabled"} aria-label="Mese successivo">›</button>` : ""}</div>
+    <div class="calhead"><div class="calttl">${nav ? `<button class="calnav" id="calPrev" ${prevOk ? "" : "disabled"} aria-label="Mese precedente">‹</button>` : ""}<h3>${esc(title)}</h3>${nav ? `<button class="calnav" id="calNext" ${nextOk ? "" : "disabled"} aria-label="Mese successivo">›</button>` : ""}</div><button class="infobtn" data-legend aria-expanded="${!!S.legend}" aria-label="${S.legend ? "Nascondi" : "Mostra"} la legenda">i</button></div>
     ${statsLine(y, mo)}
     ${calendarHTML(y, mo)}
-    ${legendHTML()}
+    ${S.legend ? legendHTML() : ""}
   </section>`;
 }
 function dayName(d){ const t = today(); const lbl = parseISO(d).toLocaleDateString("it-IT", { weekday:"long", day:"numeric", month:"long" }); return d === t ? "Oggi · " + lbl : d === addDays(t, -1) ? "Ieri · " + lbl : cap(lbl); }
@@ -628,6 +632,7 @@ function dayCards(){
 }
 function bindDayUI(){
   $app.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { S.day = b.dataset.day; render(); });
+  $app.querySelectorAll("[data-legend]").forEach(b => b.onclick = () => { S.legend = !S.legend; render(); });
   $app.querySelectorAll("[data-start]").forEach(b => b.onclick = () => startDiary(b.dataset.start));
   $app.querySelectorAll("[data-read]").forEach(b => b.onclick = () => { S.readM = b.dataset.read; S.back = S.view; S.view = "read"; render(); window.scrollTo(0, 0); });
   const ty = document.getElementById("toYesterday"); if (ty) ty.onclick = () => { S.day = addDays(today(), -1); startDiary("Sera"); };
@@ -666,7 +671,7 @@ const NAV = [
 const NAV_OF = { read:null, profile:null, privacy:null, settings:null };
 function topHTML(title){
   return `<header class="appbar">
-    <div class="brandrow"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V11M12 11c0-4 3-6 7-6 0 4-3 6-7 6zM12 13c0-3-2.5-5-6-5 0 3.5 2.5 5 6 5z" fill="var(--accent-ink)"/></svg></span><span class="appname">Habits</span></div>
+    <div class="brandrow"><span class="logo"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5V10" stroke="var(--accent-ink)" stroke-width="2.1" stroke-linecap="round"/><path d="M12 12.4C12 8.4 14.7 6 18.6 6c0 3.9-2.7 6.4-6.6 6.4zM12 15C12 11.9 9.7 9.6 6.4 9.6c0 3.1 2.3 5.4 5.6 5.4z" fill="var(--accent-ink)"/></svg></span><span class="appname">Habits</span></div>
     <button class="avatarbtn" id="avatarBtn" aria-label="Profilo e impostazioni" aria-expanded="${S.menu}">${avatarHTML(38)}</button>
     ${S.menu ? `<nav class="menu" aria-label="Profilo e impostazioni">${[["profile","Profilo"],["guide","Guida"],["privacy","Privacy"],["settings","Impostazioni"]].map(([v, l]) => `<button data-page="${v}" ${S.view === v ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav>` : ""}
   </header>${title ? `<h1 class="pagetitle">${esc(title)}</h1>` : ""}`;
