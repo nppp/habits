@@ -297,6 +297,7 @@ body.bars #app{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .tile2 .ts.miss{color:var(--miss);font-weight:700;opacity:1}
 .tile2.s .ts.miss{color:#ffd2b0}
 .tile2 .chip{align-self:flex-start;font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px;background:color-mix(in srgb, currentColor 18%, transparent)}
+.opt:disabled{opacity:.32;cursor:default;box-shadow:none}
 .pbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
 .pbar>i{display:block;height:100%;background:var(--accent);border-radius:5px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -306,7 +307,7 @@ body.bars #app{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <main id="app" aria-live="polite"></main>
 <script>
 "use strict";
-const APP_VERSION = "3.6 app";
+const APP_VERSION = "3.7 app";
 const APP_DATE = "22 dicembre 2026";
 /* ---------- Dati dal foglio (scheda Configurazione e Impostazioni) ---------- */
 /* ---------- Collegamento allo script Google (foglio Habits – Dati) ---------- */
@@ -382,9 +383,35 @@ function getIntention(){
 function splitOpts(t){ return String(t || "").split(/\s*·\s*|\s*;\s*|\s*\|\s*/).map(x => x.trim()).filter(Boolean); }
 // "Mostra se": "S16 = Sì", "S12 ≥ 1", "S04 ≠ No", "M02 = Qualcos'altro", "dopo S03", "M16 compilata stamattina"
 function parseCond(txt){
-  const raw = String(txt || "").trim();
-  if (/^con\s+/i.test(raw)) { const c = parseCondCore(raw.replace(/^con\s+/i, "")); c.inline = true; return c; }
-  return parseCondCore(raw);
+  // "… · max S34": le opzioni di durata non possono superare la risposta di S34 (es. tempo al sole ≤ tempo all'aperto)
+  const parts = String(txt || "").split(/\s+·\s+/);
+  let raw = parts[0].trim(), maxOf = null;
+  for (const x of parts.slice(1)) { const mm = x.trim().match(/^max\s+(\S+)$/i); if (mm) maxOf = mm[1]; }
+  if (/^max\s+\S+$/i.test(raw)) { maxOf = raw.split(/\s+/)[1]; raw = ""; }
+  let c;
+  if (/^con\s+\S+$/i.test(raw)) c = { fn:null, parent:raw.split(/\s+/)[1], inline:true }; // sempre nella stessa pagina di quella domanda
+  else if (/^con\s+/i.test(raw)) { c = parseCondCore(raw.replace(/^con\s+/i, "")); c.inline = true; }
+  else c = parseCondCore(raw);
+  c.maxOf = maxOf;
+  return c;
+}
+// Durata di un'opzione in minuti: "Niente" → [0,0], "Meno di 30 min" → [0,30], "1–2 h" → [60,120], "Più di 2 h" → [120,∞]
+function durRange(label){
+  const t = String(label || "").toLowerCase();
+  if (/^(niente|nessun|mai|0)\b/.test(t)) return [0, 0];
+  const nums = (t.match(/\d+(?:[.,]\d+)?/g) || []).map(x => Number(x.replace(",", ".")));
+  if (!nums.length) return null;
+  const u = /\d\s*h\b|\bor[ae]\b/.test(t) ? 60 : 1;
+  if (/meno di|fino a/.test(t)) return [0.01, nums[0] * u];
+  if (/più di|oltre|\+/.test(t)) return [nums[0] * u, Infinity];
+  if (nums.length >= 2) return [nums[0] * u, nums[1] * u];
+  return [nums[0] * u, nums[0] * u];
+}
+function durAllowed(opt, ref){
+  if (ref === undefined || ref === null || ref === "") return false;
+  const o = durRange(opt), r = durRange(ref);
+  if (!o || !r) return true;
+  return o[0] === 0 || o[0] < r[1];
 }
 function parseCondCore(t){
   if (!t) return { fn:null, parent:null };
@@ -429,7 +456,7 @@ function toQuestion(r){
   if (r.Note && !["number","text","monitor"].includes(type)) q.sub = r.Note;
   if (q.opts && (q.type === "multi" || q.type === "chips")) { const alt = q.opts.filter(o => /^altro$/i.test(o)); if (alt.length) q.opts = [...q.opts.filter(o => !/^altro$/i.test(o)), ...alt]; }
   const c = parseCond(r["Mostra se"]); if (c.fn) q.cond = c.fn; if (c.morning) q.showIntention = true;
-  q.parent = c.parent || null; q.parentTest = c.test || null; q.inlineChild = !!c.inline;
+  q.parent = c.parent || null; q.parentTest = c.test || null; q.inlineChild = !!c.inline; q.maxOf = c.maxOf || null;
   if (/intenzione/.test(q.v) && q.type === "text") q.isIntention = true;
   return q;
 }
@@ -1260,7 +1287,15 @@ function inlineBody(c){
     <div class="ends"><span>${esc(c.ends[0])}</span><span>${esc(c.ends[1])}</span></div>`;
   if (c.type === "multi") { const sel = Array.isArray(v) ? v : []; return `<div class="gopts" style="grid-template-columns:repeat(${Math.min(c.opts.length,3)},1fr)">${c.opts.map(o => `<button class="opt" data-cid="${c.id}" data-cval="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(o)}</button>`).join("")}</div><span class="muted small">Puoi sceglierne più di uno.</span>`; }
   const opts = c.opts || [];
-  return `<div class="gopts" style="grid-template-columns:repeat(${Math.min(opts.length,3)},1fr)">${opts.map(o => `<button class="opt" data-cid="${c.id}" data-cval="${esc(o)}" aria-pressed="${v===o}">${esc(o)}</button>`).join("")}</div>`;
+  const ok = o => !c.maxOf || durAllowed(o, S.answers[c.maxOf]);
+  const hint = c.maxOf && (S.answers[c.maxOf] === undefined) ? `<p class="muted small">Prima rispondi alla domanda sopra.</p>` : "";
+  return `<div class="gopts" style="grid-template-columns:repeat(${Math.min(opts.length,3)},1fr)">${opts.map(o => `<button class="opt" data-cid="${c.id}" data-cval="${esc(o)}" aria-pressed="${v===o}" ${ok(o) ? "" : "disabled"}>${esc(o)}</button>`).join("")}</div>${hint}`;
+}
+// Se cambia una risposta, toglie quelle legate (max) che non sono più possibili
+function dropInvalidMax(changedId){
+  for (const m of ["Mattina","Sera"]) for (const q of Q[m]) for (const x of [q, ...(q.inline || [])]) {
+    if (x.maxOf === changedId && S.answers[x.id] !== undefined && !durAllowed(S.answers[x.id], S.answers[changedId])) delete S.answers[x.id];
+  }
 }
 
 function renderQuestion(){
@@ -1281,7 +1316,7 @@ function renderQuestion(){
             <div class="ends"><span>0 · ${q.ends[0]}</span><span>5 · ${q.ends[1]}</span></div>`;
   } else if (q.type === "chips") {
     const cls = q.layout === "row" ? `scale${q.opts.length===4?"":" six"}" style="grid-template-columns:repeat(${q.opts.length},1fr)` : (q.layout === "two" ? "grid2" : "stack");
-    body = `<div class="${cls}">${q.opts.map(o => `<button class="opt${/^altro$/i.test(o) ? " altro" : ""}" data-val="${esc(o)}" aria-pressed="${a===o}">${esc((q.labels && q.labels[o]) || o)}</button>`).join("")}</div>`;
+    body = `<div class="${cls}">${q.opts.map(o => `<button class="opt${/^altro$/i.test(o) ? " altro" : ""}" data-val="${esc(o)}" aria-pressed="${a===o}" ${q.maxOf && !durAllowed(o, S.answers[q.maxOf]) ? "disabled" : ""}>${esc((q.labels && q.labels[o]) || o)}</button>`).join("")}</div>`;
   } else if (q.type === "emotion") {
     const mood = S.answers[q.mood]; const energy = q.energy ? S.answers[q.energy] : null;
     const emos = emotionsFor(mood, energy ?? null);
@@ -1343,6 +1378,7 @@ function renderQuestion(){
     let v = b.dataset.val;
     if (q.type === "faces" || q.type === "scale" || q.type === "scale0") v = Number(v);
     S.answers[q.id] = v;
+    dropInvalidMax(q.id);
     $app.querySelectorAll("[data-val]").forEach(x => x.setAttribute("aria-pressed", x === b));
     if ((q.inline || []).some(c => !c.cond || c.cond(S.answers))) { render(); return; }
     setTimeout(advance, 220);
@@ -1351,6 +1387,7 @@ function renderQuestion(){
     const c = q.inline.find(x => x.id === b.dataset.cid); let v = b.dataset.cval;
     if (c.type === "multi") { const sel = Array.isArray(S.answers[c.id]) ? [...S.answers[c.id]] : []; S.answers[c.id] = sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v]; }
     else S.answers[c.id] = (c.type === "glasses" || c.type === "faces") ? Number(v) : v;
+    dropInvalidMax(c.id);
     render();
   });
   $app.querySelectorAll("[data-multi]").forEach(b => b.onclick = () => {
