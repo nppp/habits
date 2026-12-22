@@ -306,8 +306,8 @@ body.bars #app{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <main id="app" aria-live="polite"></main>
 <script>
 "use strict";
-const APP_VERSION = "3.5.2 app";
-const APP_DATE = "3 dicembre 2026";
+const APP_VERSION = "3.6 app";
+const APP_DATE = "22 dicembre 2026";
 /* ---------- Dati dal foglio (scheda Configurazione e Impostazioni) ---------- */
 /* ---------- Collegamento allo script Google (foglio Habits – Dati) ---------- */
 const API = "https://script.google.com/macros/s/AKfycbwQAQDffmEXP6QjhKViZJQ4wOn2laLwG-kRv428-LB0r4i833B3Mf--50YUalTd21h9/exec";
@@ -424,7 +424,7 @@ function toQuestion(r){
   else if (type === "chips") { q.type = "chips"; q.opts = splitOpts(r.Opzioni); if (q.opts.every(o => o.length <= 3) && q.opts.length <= 6) q.layout = "row"; }
   else if (type === "multi") { q.type = "multi"; q.opts = splitOpts(r.Opzioni); const ex = q.opts.find(o => /^da nessuna parte$|^nessun/i.test(o)); if (ex) q.exclusive = ex; q.altro = q.opts.find(o => /^altro$/i.test(o)) || null; }
   else if (type === "text") { q.type = "text"; q.skip = true; q.hint = r.Note || "Puoi anche saltarla."; }
-  else if (type === "monitor") { q.type = "chips"; q.opts = ["Sì, chiedimelo ogni sera", "No, era un episodio"]; q.monitor = true; }
+  else if (type === "monitor") { q.type = "chips"; q.opts = ["Sì, ogni sera", "Sì, solo nei giorni con attività fisica", "No, era un episodio"]; q.monitor = true; }
   else q.type = type;
   if (r.Note && !["number","text","monitor"].includes(type)) q.sub = r.Note;
   if (q.opts && (q.type === "multi" || q.type === "chips")) { const alt = q.opts.filter(o => /^altro$/i.test(o)); if (alt.length) q.opts = [...q.opts.filter(o => !/^altro$/i.test(o)), ...alt]; }
@@ -479,23 +479,37 @@ function buildQuestions(){
       q.cond = a => (!orig || orig(a)) && !!(q.descFrom && a[q.descFrom] && String(a[q.descFrom]).trim());
     });
   }
-  // Monitoraggi attivi: una domanda per ognuno, prima della domanda da cui sono nati
+  // Monitoraggi attivi. "Ogni giorno": una domanda ogni volta, prima della domanda da cui sono nati.
+  // "Con attività fisica": solo se alla domanda sull'attività fisica (di solito S16) si risponde Sì, subito dopo le sue domande.
+  const ACT = String(SERVER.activityQuestion || "S16").trim();
+  const isAct = t => /attivit/i.test(String(t.when || ""));
   for (const t of (SERVER.trackers || [])) {
     let m = "Sera", idx = -1;
     for (const mm of ["Mattina","Sera"]) { const k = res[mm].findIndex(x => x.id === t.source); if (k >= 0) { m = mm; idx = k; } }
     const slug = String(t.desc).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || "monitoraggio";
+    let actM = null, actEnd = -1;
+    if (isAct(t)) for (const mm of ["Mattina","Sera"]) {
+      const k = res[mm].findIndex(x => x.id === ACT);
+      if (k >= 0) { actM = mm; actEnd = k; while (actEnd + 1 < res[mm].length && res[mm][actEnd + 1].id.startsWith(ACT) && !res[mm][actEnd + 1].tracker) actEnd++; }
+    }
+    const act = actM !== null;
+    const since = t.started ? `Lo stai monitorando dal ${t.started}` : "";
     const qs = [
-      { id:t.id, v:"monitor_" + slug, area:"Monitoraggio", t:`«${t.desc}»: si è ripresentato oggi?`, type:"chips", opts:["Sì","No","È passato: smetti di monitorarlo"], sec:3, m, tracker:t,
-        sub: t.started ? `Lo stai monitorando dal ${t.started}.` : "" },
-      { id:t.id + "i", v:"monitor_" + slug + "_intensita", area:"Monitoraggio", t:`Quanto è intenso oggi?`, type:"faces", reverse:true, ends:["Lieve","Forte"], sec:3, m, cond:a => a[t.id] === "Sì",
-        sub:`«${t.desc}»` }
+      { id:t.id, v:"monitor_" + slug, area:"Monitoraggio", t: act ? `«${t.desc}»: durante o dopo l'attività si è fatto sentire?` : `«${t.desc}»: si è ripresentato oggi?`,
+        type:"chips", opts:["Sì","No","È passato: smetti di monitorarlo"], sec:3, m: act ? actM : m, tracker:t,
+        sub: act ? (since ? since + ", nei giorni con attività fisica." : "Te lo chiedo solo nei giorni con attività fisica.") : (since ? since + "." : ""),
+        cond: act ? (a => a[ACT] === "Sì") : null },
+      { id:t.id + "i", v:"monitor_" + slug + "_intensita", area:"Monitoraggio", t:`Quanto è intenso oggi?`, type:"faces", reverse:true, ends:["Lieve","Forte"], sec:3, m: act ? actM : m,
+        cond: act ? (a => a[ACT] === "Sì" && a[t.id] === "Sì") : (a => a[t.id] === "Sì"), sub:`«${t.desc}»` }
     ];
+    if (act) res[actM].splice(actEnd + 1, 0, ...qs);
+    else if (idx >= 0) res[m].splice(idx, 0, ...qs);
+    else res.Sera.push(...qs);
     if (idx >= 0) {
-      res[m].splice(idx, 0, ...qs);
-      const src = res[m][idx + qs.length];
+      const src = res[m].find(x => x.id === t.source);
       const names = (SERVER.trackers || []).filter(x => x.source === t.source).map(x => x.desc);
-      src.sub = "Escludi quello che stai già monitorando: " + names.join(", ") + ".";
-    } else res.Sera.push(...qs);
+      if (src) src.sub = "Escludi quello che stai già monitorando: " + names.join(", ") + ".";
+    }
   }
   return res;
 }
@@ -939,7 +953,8 @@ function timeChart(lanes, bands, opts){
 }
 const median = arr => { const a = [...arr].sort((x, y) => x - y), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : 0; };
 function statCard(q, ents, days){
-  const head = (n, extra) => `<h4>${esc(q.t)}</h4><span class="meta">${n} ${n === 1 ? "risposta" : "risposte"}${extra ? " · " + extra : ""}</span>`;
+  const actNote = q.tracker && /attivit/i.test(String(q.tracker.when || "")) ? "solo nei giorni con attività fisica" : "";
+  const head = (n, extra) => `<h4>${esc(q.t)}</h4><span class="meta">${n} ${n === 1 ? "risposta" : "risposte"}${extra ? " · " + extra : ""}${actNote ? " · " + actNote : ""}</span>`;
   if (q.type === "grid") {
     const rowsData = q.rows.map(r => ({ r, vals: ents.map(e => rawVal(e, q, "_" + slugOf(r))).filter(v => v !== undefined && v !== "").map(String) }));
     const n = Math.max(0, ...rowsData.map(x => x.vals.length));
@@ -1481,7 +1496,7 @@ function finish(){
   const d = parseISO(S.day);
   const pending = {
     configVersion: SERVER.configVersion || "",
-    newTrackers: visible(S.moment).filter(q => q.monitor && /^Sì/.test(S.answers[q.id] || "")).map(q => ({ desc: String(S.answers[q.descFrom] || "").trim(), intensity: q.intFrom ? S.answers[q.intFrom] : "", source: q.parent || "" })),
+    newTrackers: visible(S.moment).filter(q => q.monitor && /^Sì/.test(S.answers[q.id] || "")).map(q => ({ desc: String(S.answers[q.descFrom] || "").trim(), intensity: q.intFrom ? S.answers[q.intFrom] : "", source: q.parent || "", when: /attività/.test(S.answers[q.id]) ? "Con attività fisica" : "Ogni giorno" })),
     closeTrackers: visible(S.moment).filter(q => q.tracker && /^È passato/.test(S.answers[q.id] || "")).map(q => q.tracker.id),
     clientId: getDevice() + "-" + S.start.getTime(),
     moment: S.moment, date: S.day, dateLabel: d.toLocaleDateString("it-IT", { day:"numeric", month:"long" }),
